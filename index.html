@@ -1,268 +1,183 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>sPadStudio — Macropad Configurator</title>
-
-  <!-- Fonts -->
-  <link href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&f[]=general-sans@400,500,600&display=swap" rel="stylesheet" />
-
-  <!-- CSS -->
-  <link rel="stylesheet" href="css/base.css" />
-  <link rel="stylesheet" href="css/theme.css" />
-  <link rel="stylesheet" href="css/layout.css" />
-  <link rel="stylesheet" href="css/components.css" />
-  <link rel="stylesheet" href="css/editor.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sPad Studio — set up your macropad</title>
+  <meta name="description" content="Choose what each key on your sPad macropad does, then save it to the macropad.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 
-  <!-- ═══ HEADER ═══ -->
-  <header class="app-header">
-    <div class="header-brand">
-      <svg class="brand-logo" viewBox="0 0 32 32" fill="none" aria-label="sPadStudio">
-        <rect x="2"  y="2"  width="12" height="12" rx="3" fill="currentColor" opacity="0.9"/>
-        <rect x="18" y="2"  width="12" height="12" rx="3" fill="currentColor" opacity="0.6"/>
-        <rect x="2"  y="18" width="12" height="12" rx="3" fill="currentColor" opacity="0.6"/>
-        <rect x="18" y="18" width="12" height="12" rx="3" fill="currentColor" opacity="0.3"/>
-      </svg>
-      <span class="brand-name">sPad<strong>Studio</strong></span>
-      <span class="brand-badge">BETA</span>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="brand-name">sPad Studio</span>
     </div>
 
-    <nav class="step-nav" aria-label="Configuration steps">
-      <button class="step-btn active" data-step="profiles">
-        <span class="step-num">1</span> Profile
-      </button>
-      <span class="step-divider" aria-hidden="true">›</span>
-      <button class="step-btn" data-step="editor">
-        <span class="step-num">2</span> Editor
-      </button>
-      <span class="step-divider" aria-hidden="true">›</span>
-      <button class="step-btn" data-step="review">
-        <span class="step-num">3</span> Review
-      </button>
-      <span class="step-divider" aria-hidden="true">›</span>
-      <button class="step-btn" data-step="flash">
-        <span class="step-num">4</span> Flash
-      </button>
-    </nav>
-
-    <div class="header-actions">
-      <button class="btn btn-ghost btn-sm" id="btn-save" title="Save configuration">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-          <polyline points="17,21 17,13 7,13 7,21"/>
-          <polyline points="7,3 7,8 15,8"/>
-        </svg>
-        Save
-      </button>
-
-      <button class="btn btn-ghost btn-sm" id="btn-export" title="Export config JSON">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
-          <polyline points="7 10 12 15 17 10"/>
-          <line x1="12" y1="15" x2="12" y2="3"/>
-        </svg>
-        Export
-      </button>
-
-      <!-- Device page button -->
-      <button class="btn btn-ghost btn-sm" id="btn-device" title="My Device">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="4" y="2" width="16" height="20" rx="2"/>
-          <circle cx="12" cy="17" r="1" fill="currentColor"/>
-          <path d="M9 7h6M9 11h4"/>
-        </svg>
-        Device
-      </button>
-
-      <button class="icon-btn" id="theme-toggle" data-theme-toggle aria-label="Toggle theme">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-        </svg>
+    <div class="topbar-actions">
+      <span class="status" id="status" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="status-text">Not connected</span>
+      </span>
+      <button class="btn btn-quiet" id="btn-menu" aria-haspopup="true" aria-expanded="false">More</button>
+      <div class="menu" id="menu" hidden>
+        <button class="menu-item" data-action="templates">Start from a template</button>
+        <button class="menu-item" data-action="export">Download backup file</button>
+        <button class="menu-item" data-action="import">Restore from backup file</button>
+        <button class="menu-item" data-action="theme">Switch light / dark</button>
+        <button class="menu-item" data-action="help">Help</button>
+      </div>
+      <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <button class="btn btn-primary" id="btn-save">
+        <span class="unsent-dot" id="unsent-dot" aria-hidden="true" hidden></span>
+        Save to macropad
       </button>
     </div>
   </header>
 
-  <!-- ═══ MAIN ═══ -->
-  <main class="app-main">
+  <div class="save-bar" id="save-bar" hidden>
+    <div class="save-bar-track"><div class="save-bar-fill" id="save-bar-fill"></div></div>
+    <span id="save-bar-text" aria-live="polite"></span>
+  </div>
 
-    <!-- ── SECTION 1: PROFILES ── -->
-    <section class="app-section active" id="section-profiles">
-      <div class="section-header">
-        <h1 class="section-title">Choose a Base Profile</h1>
-        <p class="section-sub">Start from a preset or build from scratch</p>
+  <main class="workspace">
+
+    <section class="pad-area" aria-label="Your macropad">
+      <div class="layer-bar">
+        <div class="layer-tabs" id="layer-tabs" role="tablist" aria-label="Layers"></div>
+        <button class="btn btn-quiet btn-small" id="btn-add-layer">Add layer</button>
       </div>
-      <div class="profile-grid" id="profile-grid">
-        <!-- Rendered by profiles.js -->
+
+      <div class="layer-edit">
+        <label for="layer-name">Layer name</label>
+        <input id="layer-name" type="text" maxlength="24" autocomplete="off">
+        <button class="btn btn-quiet btn-small" id="btn-remove-layer">Remove layer</button>
       </div>
+
+      <div class="pad" id="pad">
+        <div class="pad-keys" id="pad-keys"></div>
+        <div class="pad-fixed">
+          <div class="fixed-key" title="Built in: goes to the next layer">
+            <span class="cap cap-fn">FN</span>
+            <span class="fixed-text">Next layer</span>
+          </div>
+          <div class="fixed-knob" title="Built in: press to switch mode">
+            <span class="knob" aria-hidden="true"></span>
+            <span class="fixed-text">Press to switch: scroll, volume, brightness</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="pad-note">FN and the knob are built into the macropad and always work the same way.</p>
     </section>
 
-    <!-- ── SECTION 2: EDITOR ── -->
-    <section class="app-section" id="section-editor">
-      <div class="editor-layout">
+    <aside class="editor" id="editor" aria-label="Key editor">
+      <div class="editor-head">
+        <h2 id="editor-title">Choose a key</h2>
+        <p class="editor-current" id="editor-current">Click any key on the macropad to change what it does.</p>
+      </div>
 
-        <!-- Left: Layer tabs + encoder + FN -->
-        <aside class="editor-sidebar">
-          <div class="sidebar-block">
-            <div class="sidebar-label">LAYERS</div>
-            <div class="layer-tabs" id="layer-tabs">
-              <!-- Rendered by layers.js -->
-            </div>
-            <button class="btn btn-ghost btn-sm btn-full" id="btn-add-layer">
-              + Add Layer
-            </button>
-          </div>
+      <div class="editor-body" id="editor-body" hidden>
+        <div class="picker" id="picker">
+        <label class="visually-hidden" for="action-search">Search actions</label>
+          <input id="action-search" type="search" placeholder="Search: undo, mute, screenshot…" autocomplete="off">
 
-          <div class="sidebar-block">
-            <div class="sidebar-label">KNOB (FIXED)</div>
-            <div class="fixed-info" style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6;">
-              Press the knob to switch mode:<br>
-              <strong>Scroll</strong> → <strong>Volume</strong> → <strong>Brightness</strong><br>
-              Built into the macropad. Not editable.
-            </div>
-          </div>
+          <div class="chips" id="action-cats" role="toolbar" aria-label="Action groups"></div>
+          <div class="action-list" id="action-list" role="listbox" aria-label="Actions"></div>
 
-          <div class="sidebar-block">
-            <div class="sidebar-label">FN BUTTON (FIXED)</div>
-            <div class="fixed-info" style="font-size:var(--text-xs);color:var(--color-text-muted);line-height:1.6;">
-              Press FN to go to the next layer:<br>
-              Layer 1 → 2 → 3 → 4 → 1<br>
-              Built into the macropad. Not editable.
-            </div>
-          </div>
-        </aside>
-
-        <!-- Center: Visual pad -->
-        <div class="editor-center">
-          <div class="pad-wrapper">
-            <div class="pad-label">NICENANO MACROPAD</div>
-            <div class="pad-grid" id="pad-grid">
-              <!-- Rendered by editor.js -->
-            </div>
-            <div class="pad-extras">
-              <button class="fn-key-btn" id="fn-key-btn">FN</button>
-              <div class="encoder-visual" id="encoder-visual">
-                <div class="encoder-ring">
-                  <div class="encoder-center-btn">●</div>
-                </div>
-                <div class="encoder-mode-label" id="encoder-mode-label">SCROLL</div>
-              </div>
-            </div>
+          <div class="editor-more">
+            <button class="btn btn-secondary" id="btn-record">Record my own shortcut</button>
+            <button class="btn btn-quiet" id="btn-blank">Make this key blank</button>
           </div>
         </div>
 
-        <!-- Right: Inspector -->
-        <aside class="editor-inspector" id="editor-inspector">
-          <div class="inspector-empty" id="inspector-empty">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="1.5" opacity="0.3">
-              <rect x="3"  y="3"  width="7" height="7" rx="1"/>
-              <rect x="14" y="3"  width="7" height="7" rx="1"/>
-              <rect x="3"  y="14" width="7" height="7" rx="1"/>
-              <rect x="14" y="14" width="7" height="7" rx="1"/>
-            </svg>
-            <p>Click any key to edit its binding</p>
+        <div class="recorder" id="recorder" hidden>
+          <p class="recorder-prompt" id="recorder-prompt">Press the shortcut on your keyboard now.</p>
+          <div class="recorder-combo" id="recorder-combo" aria-live="polite">Waiting…</div>
+          <details class="recorder-manual">
+            <summary>Some shortcuts can't be recorded (like Win shortcuts). Build it by hand instead</summary>
+            <div class="manual-row" id="manual-mods"></div>
+            <label for="manual-key">Key</label>
+            <select id="manual-key"></select>
+          </details>
+          <div class="recorder-actions">
+            <button class="btn btn-primary" id="btn-record-use" disabled>Use this shortcut</button>
+            <button class="btn btn-quiet" id="btn-record-cancel">Cancel</button>
           </div>
-          <div class="inspector-content hidden" id="inspector-content">
-            <!-- Rendered by editor.js when key is selected -->
-          </div>
-        </aside>
-
+        </div>
       </div>
-    </section>
-
-    <!-- ── SECTION 3: REVIEW ── -->
-    <section class="app-section" id="section-review">
-      <div class="section-header">
-        <h1 class="section-title">Review Configuration</h1>
-        <p class="section-sub">Check everything before sending</p>
-      </div>
-      <div id="review-content">
-        <!-- Rendered by review.js -->
-      </div>
-    </section>
-
-    <!-- ── SECTION 4: FLASH ("Send to Device") ── -->
-    <section class="app-section" id="section-flash">
-      <div class="section-header">
-        <h1 class="section-title">Send to Device</h1>
-        <p class="section-sub">Push your configuration to the macropad — instantly, most of the time</p>
-      </div>
-      <div id="flash-content">
-        <!-- Rendered by flash.js -->
-      </div>
-    </section>
-
-    <!-- ── SECTION 5: DEVICE (standalone, not a step) ── -->
-    <section class="app-section" id="section-device">
-      <div id="device-content">
-        <!-- Rendered by device.js -->
-      </div>
-    </section>
-
+    </aside>
   </main>
 
-  <!-- ═══ KEY PICKER MODAL ═══ -->
-  <div class="modal-overlay hidden" id="modal-overlay">
-    <div class="modal" id="modal-keypicker" role="dialog" aria-modal="true"
-         aria-labelledby="keypicker-title">
-      <div class="modal-header">
-        <h2 class="modal-title" id="keypicker-title">Set Key Binding</h2>
-        <button class="icon-btn modal-close" id="modal-close" aria-label="Close">✕</button>
-      </div>
-      <div class="modal-search">
-        <input type="text" id="keycode-search"
-               placeholder="Search shortcuts, keys…"
-               autocomplete="off"
-               aria-label="Search keycodes" />
-      </div>
-      <div class="modal-categories" id="modal-categories">
-        <!-- Category filter tabs rendered by keycodes.js -->
-      </div>
-      <div class="modal-keylist" id="modal-keylist">
-        <!-- Key list rendered by keycodes.js -->
-      </div>
-      <div class="modal-footer">
-        <span class="selected-preview" id="selected-preview">No binding selected</span>
-        <button class="btn btn-primary" id="modal-confirm">Apply</button>
-        <button class="btn btn-ghost"   id="modal-cancel">Cancel</button>
-      </div>
-    </div>
-  </div>
+  <!-- Template picker -->
+  <dialog class="sheet" id="dlg-templates" aria-labelledby="tpl-title">
+    <h2 id="tpl-title">How will you use your macropad?</h2>
+    <p class="sheet-lead">Pick a starting point. You can change every key afterwards.</p>
+    <div class="tpl-grid" id="tpl-grid"></div>
+    <div class="sheet-foot"><button class="btn btn-quiet" data-close>Close</button></div>
+  </dialog>
 
-  <!-- ═══ ADD LAYER MODAL (injected by layers.js) ═══ -->
-  <!-- layers.js creates #modal-add-layer-overlay dynamically -->
+  <!-- Add layer -->
+  <dialog class="sheet" id="dlg-add-layer" aria-labelledby="add-title">
+    <h2 id="add-title">Add a layer</h2>
+    <p class="sheet-lead">Press FN on the macropad to move between layers. You can have up to 4.</p>
+    <button class="tpl-card tpl-blank" id="btn-add-blank">
+      <span class="tpl-name">Blank layer</span>
+      <span class="tpl-desc">All 9 keys empty</span>
+    </button>
+    <h3 class="sheet-sub">Or start with shortcuts for an app</h3>
+    <div class="chips" id="app-cats"></div>
+    <div class="tpl-grid tpl-grid-small" id="app-grid"></div>
+    <div class="sheet-foot"><button class="btn btn-quiet" data-close>Cancel</button></div>
+  </dialog>
 
-  <!-- ═══ TOAST ═══ -->
-  <div class="toast-container" id="toast-container" aria-live="polite"></div>
+  <!-- Help -->
+  <dialog class="sheet" id="dlg-help" aria-labelledby="help-title">
+    <h2 id="help-title">Help</h2>
 
-  <!-- ═══ THIRD-PARTY LIBS ═══ -->
-  <script src="https://cdn.jsdelivr.net/npm/fflate@0.8.2/umd/index.js"></script>
+    <h3 class="sheet-sub">Saving to the macropad</h3>
+    <ol class="help-list">
+      <li>Use Chrome or Edge on a computer.</li>
+      <li>Plug the macropad in with USB.</li>
+      <li>Click Save to macropad. The first time, choose your macropad in the browser's list.</li>
+    </ol>
+
+    <h3 class="sheet-sub">If saving doesn't work</h3>
+    <ul class="help-list">
+      <li>Close other apps or tabs that use the macropad, like ZMK Studio.</li>
+      <li>Unplug the macropad, plug it back in, then save again.</li>
+    </ul>
+
+    <h3 class="sheet-sub">Update macropad firmware</h3>
+    <ol class="help-list">
+      <li>Double-tap the reset button on the macropad. A drive called NICENANO appears.</li>
+      <li>Choose the firmware file (.uf2), then pick the NICENANO drive.</li>
+      <li>The macropad restarts by itself when it's done.</li>
+    </ol>
+    <label class="btn btn-secondary file-btn">
+      Choose firmware file
+      <input type="file" id="fw-file" accept=".uf2" hidden>
+    </label>
+    <p class="help-result" id="fw-result" aria-live="polite"></p>
+
+    <div class="sheet-foot"><button class="btn btn-quiet" data-close>Close</button></div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
   <script src="https://cdn.jsdelivr.net/npm/protobufjs@7/dist/protobuf.min.js"></script>
-
-  <!-- ═══ JS MODULES — order matters ═══ -->
-  <script src="js/config.js"></script>
-  <script src="js/state.js"></script>
   <script src="js/keycodes.js"></script>
-  <script src="js/keymapGenerator.js"></script>
-  <script src="js/layer-presets.js"></script>
-  <script src="js/profiles.js"></script>
-  <script src="js/router.js"></script>
-  <script src="js/layers.js"></script>
-  <script src="js/encoder.js"></script>
-  <script src="js/editor.js"></script>
-  <script src="js/review.js"></script>
-  <script src="js/githubFlash.js"></script>
-  <script src="js/webusb.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/state.js"></script>
   <script src="js/webserial.js"></script>
   <script src="js/studioRpc.js"></script>
   <script src="js/keycodeTranslator.js"></script>
   <script src="js/zmkStringTranslator.js"></script>
-  <script src="js/flash.js"></script>
-  <script src="js/device.js"></script>
+  <script src="js/macropad.js"></script>
   <script src="js/app.js"></script>
-
 </body>
 </html>

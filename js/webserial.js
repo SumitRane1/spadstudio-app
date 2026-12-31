@@ -22,7 +22,7 @@ const WebSerial = (() => {
   let _reader               = null;
   let _readLoopAbort        = false;
   let _onDataCallback       = null;
-  let _onDisconnectCallback = null;
+  let _onDisconnectCallbacks = [];
 
   // Serializes all write() calls so only one is ever active on the
   // WritableStream at a time — prevents concurrent getWriter() lock errors.
@@ -189,12 +189,14 @@ const WebSerial = (() => {
       _writeQueue = Promise.resolve();
 
       navigator.serial.removeEventListener('disconnect', _handleHardwareDisconnect);
-      if (_onDisconnectCallback) _onDisconnectCallback();
+      _onDisconnectCallbacks.forEach(cb => { try { cb(); } catch (e) { console.error(e); } });
     }
   }
 
+  // Several modules listen (StudioRpc resets its read loop, the UI updates
+  // the status pill), so keep a list instead of a single callback.
   function onDisconnect(callback) {
-    _onDisconnectCallback = callback;
+    if (!_onDisconnectCallbacks.includes(callback)) _onDisconnectCallbacks.push(callback);
   }
 
   // ════════════════════════════════════════

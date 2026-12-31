@@ -17,17 +17,22 @@ const ZmkStringTranslator = (() => {
     RC: 'rctrl', RS: 'rshift', RA: 'ralt', RG: 'rgui',
   };
 
-  const ZMK_TO_KEYBOARD_LABEL = {
-    Z: 'Z', Y: 'Y', X: 'X', C: 'C', V: 'V', S: 'S', A: 'A', F: 'F', P: 'P',
-    N: 'N', O: 'O', W: 'W', B: 'B', I: 'I', G: 'G', E: 'E', R: 'R', D: 'D',
-    L: 'L', M: 'M', H: 'H', T: 'T', K: 'K', J: 'J', U: 'U', Q: 'Q',
-    F1: 'F1', F2: 'F2', F3: 'F3', F4: 'F4', F5: 'F5', F6: 'F6',
-    F7: 'F7', F8: 'F8', F9: 'F9', F10: 'F10', F11: 'F11', F12: 'F12',
-    EQUAL: 'EQUAL', MINUS: 'MINUS', LBKT: 'LBKT', RBKT: 'RBKT', FSLH: 'FSLH', GRAVE: 'GRAVE',
-    PG_UP: 'PG_UP', PG_DN: 'PG_DN', HOME: 'HOME', END: 'END',
-    UP: 'UP', DOWN: 'DOWN', LEFT: 'LEFT', RIGHT: 'RIGHT',
-    TAB: 'TAB', BSPC: 'BACKSPACE', DEL: 'DEL', RET: 'ENTER', ESC: 'ESC', SPACE: 'SPACE',
-  };
+  // ZMK key name -> KeycodeTranslator keyboard label. Covers every key a user
+  // can pick or record: letters, digits, F1-F12, arrows, punctuation, etc.
+  const ZMK_TO_KEYBOARD_LABEL = (() => {
+    const map = {};
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(c => { map[c] = c; });
+    for (let i = 0; i <= 9; i++) map['N' + i] = 'N' + i;
+    for (let i = 1; i <= 12; i++) map['F' + i] = 'F' + i;
+    [
+      'ENTER', 'ESC', 'BACKSPACE', 'TAB', 'SPACE', 'MINUS', 'EQUAL', 'LBKT', 'RBKT',
+      'BACKSLASH', 'SEMI', 'SQT', 'GRAVE', 'COMMA', 'DOT', 'FSLH', 'CAPS',
+      'PSCRN', 'INS', 'HOME', 'PG_UP', 'DEL', 'END', 'PG_DN', 'RIGHT', 'LEFT', 'DOWN', 'UP',
+    ].forEach(k => { map[k] = k; });
+    // ZMK aliases
+    Object.assign(map, { RET: 'ENTER', BSPC: 'BACKSPACE', ESCAPE: 'ESC', SLASH: 'FSLH', PERIOD: 'DOT' });
+    return map;
+  })();
 
   // ★ FIX: added C_SLEEP, C_FF, C_RW, C_EJECT — present in Keycodes.js and
   // the real .keymap's System layer but missing here, which was the actual

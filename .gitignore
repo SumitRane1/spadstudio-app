@@ -1,1 +1,3 @@
-# Secret config — never push to GitHub
+# Local scratch
+.wrangler/
+node_modules/
