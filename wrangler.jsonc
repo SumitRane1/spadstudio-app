@@ -1,0 +1,9 @@
+{
+  // Static site: sPadStudio is plain HTML/CSS/JS, no build step.
+  // "name" must match the Worker name shown in your Cloudflare dashboard.
+  "name": "spadstudio-app",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "."
+  }
+}
