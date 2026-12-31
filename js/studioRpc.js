@@ -142,7 +142,7 @@ const StudioRpc = (() => {
   //  OUTGOING — build + frame + send a Request, return a Promise of Response
   // ════════════════════════════════════════
 
-  function sendRequest(subsystem, payload) {
+  function sendRequest(subsystem, payload, timeoutMs = REQUEST_TIMEOUT_MS) {
     if (!_protoRoot) {
       throw new Error('StudioRpc not initialized — call StudioRpc.connect() first.');
     }
@@ -170,8 +170,19 @@ const StudioRpc = (() => {
     const promise = new Promise((resolve, reject) => {
       const timeout = setTimeout(() => {
         _pendingRequests.delete(requestId);
-        reject(new Error(`RPC request ${requestId} (${subsystem}) timed out`));
-      }, REQUEST_TIMEOUT_MS);
+        // Name the exact command, e.g. "keymap.set_layer_binding (layer 3, key 2)"
+        const op = Object.keys(payload || {})[0] || '?';
+        const arg = payload && payload[op];
+        let detail = '';
+        if (arg && typeof arg === 'object') {
+          if (arg.layer_id !== undefined)     detail += `layer ${arg.layer_id}`;
+          if (arg.key_position !== undefined) detail += `${detail ? ', ' : ''}key ${arg.key_position}`;
+          if (arg.name !== undefined)         detail += `${detail ? ', ' : ''}name "${arg.name}"`;
+          if (arg.behavior_id !== undefined)  detail += `behavior ${arg.behavior_id}`;
+        }
+        console.error('[StudioRpc] TIMEOUT', requestId, subsystem, op, payload);
+        reject(new Error(`Device did not answer: ${subsystem}.${op}${detail ? ' (' + detail + ')' : ''} — request ${requestId}`));
+      }, timeoutMs);
 
       _pendingRequests.set(requestId, { resolve, reject, timeout });
     });
@@ -322,7 +333,7 @@ const StudioRpc = (() => {
   }
 
   async function saveChanges() {
-    const rr = await sendRequest('keymap', { save_changes: true });
+    const rr = await sendRequest('keymap', { save_changes: true }, 30000);
     return rr.keymap.save_changes;
   }
 
