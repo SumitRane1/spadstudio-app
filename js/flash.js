@@ -297,9 +297,9 @@ const Flash = (() => {
 
       _setProgress(30 + Math.floor((li / stateLayers.length) * 55), `Sending layer "${stateLayer.name}"…`);
 
-      if (stateLayer.name && liveLayer.name !== stateLayer.name) {
-        await StudioRpc.setLayerProps(liveLayer.id, stateLayer.name);
-      }
+      // Layer names are NOT sent to the device. Renaming a layer over RPC
+      // (set_layer_props) hangs this firmware and the request times out.
+      // The device keeps its own fixed layer names; names live in the website.
 
       const keys = (stateLayer.keys || []).slice(0, EDITABLE_KEYS);
       while (keys.length < EDITABLE_KEYS) keys.push('TRANS');
