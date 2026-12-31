@@ -215,7 +215,9 @@ ${definitions}
     const contentBlocks = [];
     for (let i = 0; i < MAX_CONTENT_LAYERS; i++) {
       const layer = layers[i] || { name: `LAYER ${i + 1}`, keys: [] };
-      const keyBindings = _normalizeKeys(layer.keys).map(_resolveBinding);
+      const keyBindings = _normalizeKeys(layer.keys)
+        .map(k => (!k || String(k).toUpperCase() === 'TRANS') ? 'NONE' : k)   // blank = nothing
+        .map(_resolveBinding);
       const formatted = _formatBindingsBlock([...keyBindings, fnMacros[i], '&knob_to_volume'], '                ');
       contentBlocks.push(`        content_${i}: ${nodeNames[i]} {
             display-name = "${_escapeName(layer.name || `LAYER ${i + 1}`).toUpperCase()}";

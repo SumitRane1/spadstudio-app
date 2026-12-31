@@ -249,6 +249,13 @@ const Flash = (() => {
   const CONTENT_LAYERS  = 4;   // device layers 0-3
   const KNOB_LAYER_HINT = 'KNOB'; // device layers 4-5 are named "KNOB ..."
 
+  // A blank key must do NOTHING. "TRANS" (transparent) would fall through
+  // to the Media layer underneath and run its key, so every blank,
+  // transparent or empty key is sent as NONE (&none).
+  function _blankToNone(keys) {
+    return keys.map(k => (!k || String(k).trim().toUpperCase() === 'TRANS') ? 'NONE' : k);
+  }
+
   function _checkDeviceLayout(liveKeymap) {
     const live = liveKeymap.layers || [];
     if (live.length < CONTENT_LAYERS + 2) {
@@ -273,7 +280,7 @@ const Flash = (() => {
 
     const problems = [];
     state.layers.forEach(layer => {
-      const keys = (layer.keys || []).slice(0, EDITABLE_KEYS);
+      const keys = _blankToNone((layer.keys || []).slice(0, EDITABLE_KEYS));
       const { unsupported } = ZmkStringTranslator.translateLayer(keys, liveKeymap.layers);
       unsupported.forEach(u => problems.push({ layer: layer.name, position: `key ${u.index + 1}`, code: u.code }));
     });
@@ -301,8 +308,8 @@ const Flash = (() => {
       // (set_layer_props) hangs this firmware and the request times out.
       // The device keeps its own fixed layer names; names live in the website.
 
-      const keys = (stateLayer.keys || []).slice(0, EDITABLE_KEYS);
-      while (keys.length < EDITABLE_KEYS) keys.push('TRANS');
+      const keys = _blankToNone((stateLayer.keys || []).slice(0, EDITABLE_KEYS));
+      while (keys.length < EDITABLE_KEYS) keys.push('NONE');
       const { bindings } = ZmkStringTranslator.translateLayer(keys, liveKeymap.layers);
 
       // Positions 0-8 ONLY. Position 9 (FN) and 10 (knob push) belong to the firmware.

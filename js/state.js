@@ -125,7 +125,7 @@ const State = (() => {
     layers.push({
       id: 'layer_' + Date.now(),
       name: name || 'Layer ' + (layers.length + 1),
-      keys: Array(9).fill('TRANS'),
+      keys: Array(9).fill('NONE'),   // blank = does nothing (never TRANS)
       fnAction: 'TO 0',
       encoderPush: 'TRANS',
     });

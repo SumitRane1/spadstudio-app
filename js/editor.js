@@ -117,7 +117,7 @@ const Editor = (() => {
       </button>
 
       <button class="btn btn-ghost btn-full btn-sm" id="btn-clear-key">
-        Set Transparent (▽)
+        Clear key (does nothing)
       </button>
     `;
 
@@ -126,7 +126,7 @@ const Editor = (() => {
     });
 
     content.querySelector('#btn-clear-key').addEventListener('click', () => {
-      State.setKey(State.get().activeLayerIndex, keyIndex, 'TRANS');
+      State.setKey(State.get().activeLayerIndex, keyIndex, 'NONE');
       _renderGrid();
       _showInspector(keyIndex);
       App.showToast('Key cleared', 'success');

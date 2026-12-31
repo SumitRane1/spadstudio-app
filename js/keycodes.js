@@ -93,30 +93,36 @@ const Keycodes = (() => {
     { label: 'Terminal',   zmk: 'LC(GRAVE)',  display: 'Ctrl+`',      cat: 'Dev' },
     { label: 'Multi Cursor',zmk: 'LA(LC(DOWN))',display:'Alt+Ctrl+↓', cat: 'Dev' },
 
-    // ── Layer / Special ──
-    { label: 'Transparent',zmk: 'TRANS',      display: '▽ Trans',  cat: 'Layer' },
-    { label: 'None',       zmk: 'NONE',       display: '✕ None',   cat: 'Layer' },
-    { label: 'To Layer 0', zmk: 'TO 0',       display: 'TO 0',     cat: 'Layer' },
-    { label: 'To Layer 1', zmk: 'TO 1',       display: 'TO 1',     cat: 'Layer' },
-    { label: 'To Layer 2', zmk: 'TO 2',       display: 'TO 2',     cat: 'Layer' },
-    { label: 'Toggle L1',  zmk: 'TOG 1',      display: 'TOG 1',    cat: 'Layer' },
-    { label: 'Toggle L2',  zmk: 'TOG 2',      display: 'TOG 2',    cat: 'Layer' },
-    { label: 'Next Mode',  zmk: 'NEXT_MODE',  display: 'Next Mode',cat: 'Layer' },
+    // ── Blank ──
+    // A blank key does NOTHING (&none). We never offer "Transparent" or
+    // layer-switch actions on normal keys: transparent falls through to the
+    // Media layer underneath, and layer actions break FN / knob cycling.
+    { label: 'Blank (does nothing)', zmk: 'NONE', display: '— Blank', cat: 'Blank' },
+
+    // Hidden: kept only so old saved configs still display. Never pickable.
+    { label: 'Blank (does nothing)', zmk: 'TRANS',     display: '— Blank',   cat: '_hidden' },
+    { label: 'To Layer 0', zmk: 'TO 0',       display: 'TO 0',     cat: '_hidden' },
+    { label: 'To Layer 1', zmk: 'TO 1',       display: 'TO 1',     cat: '_hidden' },
+    { label: 'To Layer 2', zmk: 'TO 2',       display: 'TO 2',     cat: '_hidden' },
+    { label: 'Toggle L1',  zmk: 'TOG 1',      display: 'TOG 1',    cat: '_hidden' },
+    { label: 'Toggle L2',  zmk: 'TOG 2',      display: 'TOG 2',    cat: '_hidden' },
+    { label: 'Next Mode',  zmk: 'NEXT_MODE',  display: 'Next Mode',cat: '_hidden' },
   ];
 
-  const categories = ['All', ...new Set(list.map(k => k.cat))];
+  const pickable   = list.filter(k => k.cat !== '_hidden');
+  const categories = ['All', ...new Set(pickable.map(k => k.cat))];
 
-  function getAll() { return list; }
+  function getAll() { return pickable; }
 
   function getByCategory(cat) {
-    if (cat === 'All') return list;
-    return list.filter(k => k.cat === cat);
+    if (cat === 'All') return pickable;
+    return pickable.filter(k => k.cat === cat);
   }
 
   function search(query) {
     const q = query.toLowerCase().trim();
-    if (!q) return list;
-    return list.filter(k =>
+    if (!q) return pickable;
+    return pickable.filter(k =>
       k.label.toLowerCase().includes(q) ||
       k.zmk.toLowerCase().includes(q) ||
       k.display.toLowerCase().includes(q)
