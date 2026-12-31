@@ -298,11 +298,16 @@ const Flash = (() => {
   async function _pushAllLayersLive(liveKeymap) {
     const stateLayers = State.get().layers.slice(0, CONTENT_LAYERS);
 
-    for (let li = 0; li < stateLayers.length; li++) {
-      const stateLayer = stateLayers[li];
+    // ALWAYS write all 4 content layers. FN on the device always cycles
+    // through 4 layers, so any layer the user didn't create is sent fully
+    // blank (NONE). Otherwise it would keep old keys from the firmware
+    // defaults or an earlier Send, and those would still run.
+    for (let li = 0; li < CONTENT_LAYERS; li++) {
+      const stateLayer = stateLayers[li] || { name: `Layer ${li + 1} (unused)`, keys: [] };
       const liveLayer  = liveKeymap.layers[li];   // content layers only (0-3)
 
-      _setProgress(30 + Math.floor((li / stateLayers.length) * 55), `Sending layer "${stateLayer.name}"…`);
+      _setProgress(30 + Math.floor((li / CONTENT_LAYERS) * 55),
+        stateLayers[li] ? `Sending layer "${stateLayer.name}"…` : `Clearing unused layer ${li + 1}…`);
 
       // Layer names are NOT sent to the device. Renaming a layer over RPC
       // (set_layer_props) hangs this firmware and the request times out.
