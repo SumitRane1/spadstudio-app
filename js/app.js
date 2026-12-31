@@ -1,14 +1,21 @@
-// ═══ APP — the single page: pick a key, choose what it does, save ═══
+// ═══ APP — product stage + label-tape layers ═══
+// Click a key on the macropad → a callout opens next to it → pick an action.
+// Layers are label-tape strips. Save to macropad sends everything.
 
 const App = (() => {
 
   const $ = id => document.getElementById(id);
-  let selectedKey = null;          // 0-8, or null
+  const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const wide = () => matchMedia('(min-width: 1181px)').matches;
+
+  let selectedKey = null;     // 0-8 or null
   let activeCat = 'All';
   let activeAppCat = null;
-  let recording = null;            // { mods: [], key: null } while recording
+  let recording = null;       // { mods: [], key } while recording
+  let renaming = false;
+  let printIndex = null;      // tape that was just added (plays the print animation)
 
-  // ── Small helpers ──
+  // ── helpers ──
   function el(tag, attrs = {}, children = []) {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -18,7 +25,7 @@ const App = (() => {
       else if (v === true) node.setAttribute(k, '');
       else if (v !== false && v != null) node.setAttribute(k, v);
     }
-    (Array.isArray(children) ? children : [children]).forEach(c => c && node.append(c));
+    (Array.isArray(children) ? children : [children]).forEach(c => c != null && c !== '' && node.append(c));
     return node;
   }
 
@@ -29,10 +36,9 @@ const App = (() => {
     t.classList.toggle('is-error', isError);
     t.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 6000 : 2600);
+    toastTimer = setTimeout(() => { t.hidden = true; }, isError ? 6000 : 2400);
   }
 
-  // ── Theme ──
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     try { localStorage.setItem('spad_theme', theme); } catch (e) { /* ignore */ }
@@ -40,8 +46,7 @@ const App = (() => {
   function initTheme() {
     let theme = null;
     try { theme = localStorage.getItem('spad_theme'); } catch (e) { /* ignore */ }
-    if (!theme) theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    applyTheme(theme);
+    applyTheme(theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
   }
 
   // ════════════════════════════════════════
@@ -49,65 +54,119 @@ const App = (() => {
   // ════════════════════════════════════════
 
   function render() {
-    renderTabs();
-    renderLayerEdit();
+    renderTapes();
     renderPad();
-    renderEditor();
-    $('unsent-dot').hidden = !State.get().unsent;
+    renderCallout();
+    renderSaveMsg();
   }
 
-  function renderTabs() {
+  function renderTapes() {
     const { layers, active } = State.get();
-    const tabs = $('layer-tabs');
-    tabs.replaceChildren(...layers.map((layer, i) => el('button', {
-      class: 'layer-tab', role: 'tab', 'aria-selected': String(i === active),
-      onclick: () => { stopRecording(); selectedKey = null; State.setActive(i); },
-    }, [el('span', { class: 'layer-num', text: String(i + 1) }), document.createTextNode(layer.name)])));
-    $('btn-add-layer').hidden = layers.length >= State.MAX_LAYERS;
+    const strips = layers.map((layer, i) => {
+      const isActive = i === active;
+      const tape = el('button', {
+        class: `tape${printIndex === i ? ' is-printing' : ''}`,
+        role: 'tab', 'aria-selected': String(isActive),
+        title: isActive ? 'Click to rename' : `Show layer ${i + 1}`,
+        onclick: () => {
+          if (isActive) { startRename(); return; }
+          stopRecording(); selectedKey = null; renaming = false;
+          State.setActive(i);
+        },
+      }, [el('span', { class: 'tape-num', text: String(i + 1) })]);
+
+      if (isActive && renaming) {
+        const input = el('input', { class: 'tape-input', value: layer.name, maxlength: '16', 'aria-label': 'Layer name' });
+        let finished = false;
+        const done = () => { if (finished) return; finished = true; renaming = false; State.renameLayer(i, input.value); };
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Enter') done();
+          if (e.key === 'Escape') { finished = true; renaming = false; render(); }
+        });
+        input.addEventListener('blur', done);
+        input.addEventListener('click', e => e.stopPropagation());
+        tape.append(input);
+        requestAnimationFrame(() => { input.focus(); input.select(); });
+      } else {
+        tape.append(layer.name);
+      }
+      return tape;
+    });
+
+    if (layers.length < State.MAX_LAYERS) {
+      strips.push(el('button', { class: 'tape-new', text: 'New layer', onclick: openAddLayer }));
+    }
+    $('tapes').replaceChildren(...strips);
+    printIndex = null;
+
+    const help = $('tape-help');
+    help.replaceChildren('Press FN on the macropad to switch layers. Click the blue label to rename it.');
+    if (layers.length > 1) {
+      help.append(' ', el('button', {
+        text: 'Remove this layer',
+        onclick: () => {
+          if (confirm(`Remove the layer "${layers[active].name}"?`)) { selectedKey = null; State.removeLayer(active); }
+        },
+      }));
+    }
   }
 
-  function renderLayerEdit() {
-    const { layers, active } = State.get();
-    const input = $('layer-name');
-    if (document.activeElement !== input) input.value = layers[active]?.name || '';
-    $('btn-remove-layer').hidden = layers.length <= 1;
-  }
+  function startRename() { renaming = true; renderTapes(); }
 
   function renderPad() {
     const { layers, active } = State.get();
     const keys = layers[active]?.keys || [];
     $('pad-keys').replaceChildren(...keys.map((zmk, i) => {
       const d = Keycodes.describe(zmk);
+      const tone = d.blank ? ' is-blank' : (d.cat === 'Media' || d.cat === 'System') ? ' is-cool' : '';
       return el('button', {
-        class: `cap${d.blank ? ' is-blank' : ''}${selectedKey === i ? ' is-selected' : ''}`,
-        'aria-label': `Key ${i + 1}: ${d.label}`,
-        'aria-pressed': String(selectedKey === i),
+        class: `cap${tone}${selectedKey === i ? ' is-selected' : ''}`,
+        'aria-label': `Key ${i + 1}: ${d.label}. Click to change.`,
+        'aria-expanded': String(selectedKey === i),
+        'data-key': String(i),
         onclick: () => selectKey(i),
       }, [
         el('span', { class: 'cap-pos', text: String(i + 1) }),
         el('span', { class: 'cap-label', text: d.label }),
-        el('span', { class: 'cap-hint', text: d.blank ? '' : d.hint }),
+        d.blank ? null : el('span', { class: 'cap-hint', text: d.hint }),
       ]);
     }));
   }
 
-  function renderEditor() {
-    const body = $('editor-body');
-    if (selectedKey === null) {
-      $('editor-title').textContent = 'Choose a key';
-      $('editor-current').textContent = 'Click any key on the macropad to change what it does.';
-      body.hidden = true;
-      return;
-    }
+  function renderCallout() {
+    const callout = $('callout'), wrap = $('pad-wrap');
+    const open = selectedKey !== null;
+    callout.hidden = !open;
+    wrap.classList.toggle('is-editing', open);
+    document.body.classList.toggle('is-editing', open);
+    if (!open) { $('leader').hidden = true; return; }
+
     const { layers, active } = State.get();
-    const zmk = layers[active].keys[selectedKey];
-    const d = Keycodes.describe(zmk);
-    $('editor-title').textContent = `Key ${selectedKey + 1} on ${layers[active].name}`;
-    const cur = $('editor-current');
-    cur.replaceChildren('Now: ', el('strong', { text: d.label }), d.hint ? ` (${d.hint})` : '');
-    body.hidden = false;
+    const d = Keycodes.describe(layers[active].keys[selectedKey]);
+    $('callout-title').textContent = `Key ${selectedKey + 1}`;
+    $('callout-now').replaceChildren(`On ${layers[active].name}: `, el('strong', { text: d.label }), d.hint ? ` (${d.hint})` : '');
     renderCats();
     renderActions();
+    positionCallout();
+  }
+
+  // Put the callout beside the key's row, with a leader line from the key
+  function positionCallout() {
+    const leader = $('leader'), callout = $('callout');
+    if (selectedKey === null || !wide()) { leader.hidden = true; callout.style.top = ''; return; }
+    const wrap = $('pad-wrap');
+    const cap = $('pad-keys').querySelector(`[data-key="${selectedKey}"]`);
+    if (!cap) return;
+    // Key and wrap slide together, so on-screen differences stay correct
+    const w = wrap.getBoundingClientRect(), c = cap.getBoundingClientRect();
+    const keyMidY = c.top - w.top + c.height / 2;
+    const calloutH = Math.min(callout.offsetHeight || 520, 640);
+    const top = Math.max(0, Math.min(keyMidY - 70, w.height - calloutH + 40));
+    callout.style.top = `${top}px`;
+    leader.style.left = `${w.width}px`;            // from the case edge…
+    leader.style.top = `${keyMidY - 1}px`;          // …level with the chosen key
+    leader.style.width = '44px';
+    leader.hidden = false;
   }
 
   function renderCats() {
@@ -124,13 +183,25 @@ const App = (() => {
     const items = q ? Keycodes.search(q) : Keycodes.getByCategory(activeCat);
     const list = $('action-list');
     if (!items.length) {
-      list.replaceChildren(el('p', { class: 'action-empty', text: 'Nothing found. Try another word, or record your own shortcut below.' }));
+      list.replaceChildren(el('p', { class: 'legend-empty', text: 'Nothing matches. Try another word, or record your own shortcut.' }));
       return;
     }
     list.replaceChildren(...items.map(k => el('button', {
-      class: 'action', role: 'option', 'aria-selected': String(k.zmk === current),
+      class: 'legend', role: 'option', 'aria-selected': String(k.zmk === current),
       onclick: () => setKey(k.zmk),
-    }, [el('span', { class: 'action-label', text: k.label }), el('span', { class: 'action-hint', text: k.hint })])));
+    }, [el('span', { class: 'legend-label', text: k.label }), k.hint ? el('span', { class: 'legend-hint', text: k.hint }) : null])));
+  }
+
+  function renderSaveMsg() {
+    const msg = $('save-msg');
+    if (Macropad.isBusy()) return;
+    msg.className = 'save-msg';
+    if (State.get().unsent) {
+      msg.classList.add('is-unsent');
+      msg.textContent = 'You have changes that are not on the macropad yet.';
+    } else {
+      msg.textContent = '';
+    }
   }
 
   // ════════════════════════════════════════
@@ -139,12 +210,21 @@ const App = (() => {
 
   function selectKey(i) {
     stopRecording();
-    selectedKey = i;
+    renaming = false;
+    selectedKey = selectedKey === i ? null : i;   // clicking the same key again closes it
     renderPad();
-    renderEditor();
-    if (matchMedia('(max-width: 860px)').matches) {
-      $('editor').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
-    }
+    renderCallout();
+    if (selectedKey !== null && wide()) $('action-search').focus({ preventScroll: true });
+  }
+
+  function closeCallout() {
+    if (selectedKey === null) return;
+    const k = selectedKey;
+    stopRecording();
+    selectedKey = null;
+    renderPad();
+    renderCallout();
+    $('pad-keys').querySelector(`[data-key="${k}"]`)?.focus();
   }
 
   function setKey(zmk) {
@@ -154,31 +234,28 @@ const App = (() => {
   }
 
   async function save() {
-    if (!Macropad.isSupported()) {
-      toast('Saving needs Chrome or Edge on a computer.', true);
-      return;
-    }
-    const bar = $('save-bar'), fill = $('save-bar-fill'), text = $('save-bar-text'), btn = $('btn-save');
-    bar.hidden = false; bar.classList.remove('is-error'); btn.disabled = true;
+    if (!Macropad.isSupported()) { toast('Saving needs Chrome or Edge on a computer.', true); return; }
+    const btn = $('btn-save'), msg = $('save-msg'), track = $('save-track'), fill = $('save-fill');
+    btn.disabled = true; track.hidden = false; msg.className = 'save-msg';
     try {
-      await Macropad.save(State.get().layers, (pct, msg) => { fill.style.width = pct + '%'; text.textContent = msg; });
+      await Macropad.save(State.get().layers, (pct, text) => { fill.style.width = pct + '%'; msg.textContent = text; });
       State.markSent();
-      text.textContent = 'Saved on your macropad';
-      toast('Saved on your macropad');
-      setTimeout(() => { bar.hidden = true; }, 2500);
+      msg.className = 'save-msg is-ok';
+      msg.textContent = 'Saved on your macropad. Try a key.';
+      setTimeout(() => { track.hidden = true; fill.style.width = '0'; }, 1200);
     } catch (err) {
-      const msg = /No port selected|NotFoundError/i.test(err.message || err.name)
+      const text = /No port selected|NotFoundError/i.test(`${err.name} ${err.message}`)
         ? 'No macropad chosen. Click Save to macropad and pick it from the list.'
         : (err.message || String(err));
-      bar.classList.add('is-error');
-      text.textContent = msg;
-      toast(msg, true);
+      msg.className = 'save-msg is-error';
+      msg.textContent = text;
+      track.hidden = true; fill.style.width = '0';
     } finally {
       btn.disabled = false;
     }
   }
 
-  // ── Recorder: press a shortcut on the keyboard ──
+  // ── Recorder ──
   const CODE_TO_ZMK = (() => {
     const map = {
       Enter: 'RET', NumpadEnter: 'RET', Escape: 'ESC', Backspace: 'BSPC', Tab: 'TAB', Space: 'SPACE',
@@ -210,6 +287,7 @@ const App = (() => {
     renderManualMods();
     updateRecorder();
     window.addEventListener('keydown', onRecordKey, true);
+    positionCallout();
   }
 
   function stopRecording() {
@@ -221,8 +299,7 @@ const App = (() => {
 
   function onRecordKey(e) {
     if (!recording) return;
-    // Let people type in the "Key" dropdown and tab around normally
-    if (e.target.closest && e.target.closest('.recorder-manual')) return;
+    if (e.target.closest && e.target.closest('.recorder-manual, .recorder-actions')) return;
     e.preventDefault();
     e.stopPropagation();
     const mods = [];
@@ -232,8 +309,7 @@ const App = (() => {
     if (e.shiftKey) mods.push('LS');
     recording.mods = mods;
     const key = CODE_TO_ZMK[e.code];
-    if (key) recording.key = key;          // modifier-only presses just update the modifiers
-    if (key) $('manual-key').value = key;
+    if (key) { recording.key = key; $('manual-key').value = key; }
     renderManualMods();
     updateRecorder();
   }
@@ -242,10 +318,8 @@ const App = (() => {
     $('manual-mods').replaceChildren(...Keycodes.MODS.map(m => el('button', {
       class: 'chip', type: 'button', 'aria-pressed': String(recording.mods.includes(m.zmk)), text: m.name,
       onclick: () => {
-        recording.mods = recording.mods.includes(m.zmk)
-          ? recording.mods.filter(x => x !== m.zmk) : [...recording.mods, m.zmk];
-        renderManualMods();
-        updateRecorder();
+        recording.mods = recording.mods.includes(m.zmk) ? recording.mods.filter(x => x !== m.zmk) : [...recording.mods, m.zmk];
+        renderManualMods(); updateRecorder();
       },
     })));
   }
@@ -254,7 +328,7 @@ const App = (() => {
     const combo = $('recorder-combo');
     if (!recording.key) {
       const names = Keycodes.MODS.filter(m => recording.mods.includes(m.zmk)).map(m => m.name);
-      combo.textContent = names.length ? names.join('+') + '+…' : 'Waiting…';
+      combo.textContent = names.length ? names.join('+') + '+' : 'Waiting';
       $('btn-record-use').disabled = true;
       return;
     }
@@ -269,7 +343,11 @@ const App = (() => {
     setKey(zmk);
   }
 
-  // ── Templates ──
+  // ── Templates & layers ──
+  function tapeLabel(text) {
+    return el('span', { class: 'tape', 'aria-hidden': 'true', text });
+  }
+
   function openTemplates(firstRun = false) {
     const dlg = $('dlg-templates');
     dlg.querySelector('[data-close]').hidden = firstRun;
@@ -277,28 +355,30 @@ const App = (() => {
       class: 'tpl-card',
       onclick: () => {
         if (!firstRun && State.hasSetup() &&
-            !confirm(`Replace your current setup with "${t.name}"? Your current keys will be lost unless you download a backup first.`)) return;
+            !confirm(`Replace your setup with "${t.name}"? Download a backup first if you want to keep it.`)) return;
         selectedKey = null;
         State.useTemplate(t);
         dlg.close();
-        toast(`Using "${t.name}". Click a key to change it.`);
+        toast(`Using ${t.name}. Click a key to change it.`);
       },
     }, [
-      el('span', { class: 'tpl-name', text: t.name }),
+      tapeLabel(t.name),
       el('span', { class: 'tpl-desc', text: t.desc }),
-      el('span', { class: 'tpl-desc', text: t.layers.length === 1 ? '1 layer' : `${t.layers.length} layers` }),
+      el('span', { class: 'tpl-desc', text: t.layers.map(l => l.name).join(', ') }),
     ])));
     dlg.showModal();
   }
 
   function openAddLayer() {
     if (State.get().layers.length >= State.MAX_LAYERS) {
-      toast(`You already have ${State.MAX_LAYERS} layers, the most the macropad supports.`, true);
+      toast(`The macropad has room for ${State.MAX_LAYERS} layers.`, true);
       return;
     }
+    $('new-layer-name').value = '';
     activeAppCat = activeAppCat || Templates.appCategories[0];
     renderAppPresets();
     $('dlg-add-layer').showModal();
+    $('new-layer-name').focus();
   }
 
   function renderAppPresets() {
@@ -307,20 +387,21 @@ const App = (() => {
       onclick: () => { activeAppCat = c; renderAppPresets(); },
     })));
     $('app-grid').replaceChildren(...Templates.apps.filter(a => a.category === activeAppCat).map(a => el('button', {
-      class: 'tpl-card',
-      onclick: () => addLayer(a.name, a.keys),
-    }, [el('span', { class: 'tpl-name', text: a.name }), el('span', { class: 'tpl-desc', text: a.desc })])));
+      class: 'tpl-card', onclick: () => addLayer(a.name, a.keys),
+    }, [tapeLabel(a.name), el('span', { class: 'tpl-desc', text: a.desc })])));
   }
 
   function addLayer(name, keys) {
     selectedKey = null;
+    const index = State.get().layers.length;
+    printIndex = reduceMotion() ? null : index;
     if (State.addLayer(name, keys)) {
       $('dlg-add-layer').close();
-      toast(`Added "${name}". Press FN on the macropad to reach it.`);
+      toast(`Printed "${name}". Press FN on the macropad to reach it.`);
     }
   }
 
-  // ── Backup ──
+  // ── Backup & firmware ──
   function downloadBackup() {
     const blob = new Blob([State.exportJSON()], { type: 'application/json' });
     const a = el('a', { href: URL.createObjectURL(blob), download: 'spad-setup.json' });
@@ -339,15 +420,14 @@ const App = (() => {
     }
   }
 
-  // ── Firmware ──
   async function installFirmware(file) {
     const out = $('fw-result');
     out.className = 'help-result';
-    out.textContent = 'Pick the NICENANO drive…';
+    out.textContent = 'Pick the NICENANO drive in the window that opens.';
     try {
       await Macropad.installFirmware(file);
       out.classList.add('is-ok');
-      out.textContent = 'Firmware copied. The macropad restarts by itself. Wait about 10 seconds.';
+      out.textContent = 'Firmware copied. The macropad restarts by itself in about 10 seconds.';
     } catch (e) {
       out.classList.add('is-error');
       out.textContent = e.message;
@@ -360,21 +440,24 @@ const App = (() => {
 
   function bindEvents() {
     $('btn-save').addEventListener('click', save);
-    $('btn-add-layer').addEventListener('click', openAddLayer);
-    $('btn-add-blank').addEventListener('click', () => addLayer(`Layer ${State.get().layers.length + 1}`, null));
-    $('btn-remove-layer').addEventListener('click', () => {
-      const { layers, active } = State.get();
-      if (confirm(`Remove the layer "${layers[active].name}"?`)) { selectedKey = null; State.removeLayer(active); }
+    $('btn-callout-close').addEventListener('click', closeCallout);
+    $('btn-add-blank').addEventListener('click', () => {
+      const name = $('new-layer-name').value.trim() || `Layer ${State.get().layers.length + 1}`;
+      addLayer(name, null);
     });
-    $('layer-name').addEventListener('change', e => State.renameLayer(State.get().active, e.target.value));
+    $('new-layer-name').addEventListener('keydown', e => { if (e.key === 'Enter') $('btn-add-blank').click(); });
     $('action-search').addEventListener('input', renderActions);
     $('btn-blank').addEventListener('click', () => setKey('NONE'));
     $('btn-record').addEventListener('click', startRecording);
-    $('btn-record-cancel').addEventListener('click', stopRecording);
+    $('btn-record-cancel').addEventListener('click', () => { stopRecording(); positionCallout(); });
     $('btn-record-use').addEventListener('click', useRecording);
     $('manual-key').addEventListener('change', e => { if (recording) { recording.key = e.target.value || null; updateRecorder(); } });
     $('manual-key').replaceChildren(el('option', { value: '', text: 'Choose a key' }),
       ...MANUAL_KEYS.map(k => el('option', { value: k, text: Keycodes.shortcutText(k) })));
+
+    // Escape closes the callout (but not while recording a shortcut)
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !recording && !document.querySelector('dialog[open]')) closeCallout(); });
+    window.addEventListener('resize', positionCallout);
 
     // Menu
     const menu = $('menu'), menuBtn = $('btn-menu');
@@ -395,18 +478,14 @@ const App = (() => {
     $('import-file').addEventListener('change', e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; });
     $('fw-file').addEventListener('change', e => { if (e.target.files[0]) installFirmware(e.target.files[0]); e.target.value = ''; });
 
-    // Dialog close buttons
     document.querySelectorAll('dialog [data-close]').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
-    // First-run template picker can't be dismissed without choosing
     $('dlg-templates').addEventListener('cancel', e => { if (!State.hasSetup()) e.preventDefault(); });
 
-    // Connection status
     Macropad.onStatus(on => {
       $('status').classList.toggle('is-on', on);
       $('status-text').textContent = on ? 'Macropad connected' : 'Not connected';
     });
 
-    // Warn before leaving with unsaved changes
     window.addEventListener('beforeunload', e => { if (State.get().unsent) { e.preventDefault(); e.returnValue = ''; } });
   }
 
@@ -415,12 +494,9 @@ const App = (() => {
     State.subscribe(render);
     bindEvents();
     Macropad.init();
-    if (State.load()) {
-      render();
-    } else {
-      render();
-      openTemplates(true);
-    }
+    const hadSetup = State.load();
+    render();
+    if (!hadSetup) openTemplates(true);
   }
 
   document.addEventListener('DOMContentLoaded', init);

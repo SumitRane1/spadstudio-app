@@ -7,16 +7,13 @@
   <meta name="description" content="Choose what each key on your sPad macropad does, then save it to the macropad.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
 
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-      <span class="brand-name">sPad Studio</span>
-    </div>
+    <span class="wordmark">sPad<span class="wordmark-studio">Studio</span></span>
 
     <div class="topbar-actions">
       <span class="status" id="status" role="status" aria-live="polite">
@@ -32,75 +29,59 @@
         <button class="menu-item" data-action="help">Help</button>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
-      <button class="btn btn-primary" id="btn-save">
-        <span class="unsent-dot" id="unsent-dot" aria-hidden="true" hidden></span>
-        Save to macropad
-      </button>
     </div>
   </header>
 
-  <div class="save-bar" id="save-bar" hidden>
-    <div class="save-bar-track"><div class="save-bar-fill" id="save-bar-fill"></div></div>
-    <span id="save-bar-text" aria-live="polite"></span>
-  </div>
+  <main class="stage" id="stage">
 
-  <main class="workspace">
+    <!-- Layers: label-tape strips. FN on the macropad moves to the next one. -->
+    <div class="tapes" id="tapes" role="tablist" aria-label="Layers"></div>
+    <p class="tape-help" id="tape-help"></p>
 
-    <section class="pad-area" aria-label="Your macropad">
-      <div class="layer-bar">
-        <div class="layer-tabs" id="layer-tabs" role="tablist" aria-label="Layers"></div>
-        <button class="btn btn-quiet btn-small" id="btn-add-layer">Add layer</button>
-      </div>
-
-      <div class="layer-edit">
-        <label for="layer-name">Layer name</label>
-        <input id="layer-name" type="text" maxlength="24" autocomplete="off">
-        <button class="btn btn-quiet btn-small" id="btn-remove-layer">Remove layer</button>
-      </div>
-
+    <div class="pad-wrap" id="pad-wrap">
       <div class="pad" id="pad">
         <div class="pad-keys" id="pad-keys"></div>
         <div class="pad-fixed">
-          <div class="fixed-key" title="Built in: goes to the next layer">
-            <span class="cap cap-fn">FN</span>
-            <span class="fixed-text">Next layer</span>
+          <div class="fixed-key">
+            <span class="cap cap-fn" aria-hidden="true">FN</span>
+            <span class="engraving">Next layer</span>
           </div>
-          <div class="fixed-knob" title="Built in: press to switch mode">
+          <div class="fixed-knob">
             <span class="knob" aria-hidden="true"></span>
-            <span class="fixed-text">Press to switch: scroll, volume, brightness</span>
+            <span class="engraving" title="Scroll, then volume, then brightness">Push to change mode</span>
           </div>
         </div>
       </div>
+      <div class="pad-shadow" aria-hidden="true"></div>
 
-      <p class="pad-note">FN and the knob are built into the macropad and always work the same way.</p>
-    </section>
+      <!-- Callout: opens next to the key you clicked -->
+      <span class="leader" id="leader" aria-hidden="true" hidden></span>
+      <section class="callout" id="callout" aria-labelledby="callout-title" hidden>
+        <div class="callout-head">
+          <div>
+            <h2 id="callout-title">Key 1</h2>
+            <p class="callout-now" id="callout-now"></p>
+          </div>
+          <button class="btn-close" id="btn-callout-close" aria-label="Close">Close</button>
+        </div>
 
-    <aside class="editor" id="editor" aria-label="Key editor">
-      <div class="editor-head">
-        <h2 id="editor-title">Choose a key</h2>
-        <p class="editor-current" id="editor-current">Click any key on the macropad to change what it does.</p>
-      </div>
-
-      <div class="editor-body" id="editor-body" hidden>
         <div class="picker" id="picker">
-        <label class="visually-hidden" for="action-search">Search actions</label>
-          <input id="action-search" type="search" placeholder="Search: undo, mute, screenshot…" autocomplete="off">
-
+          <label class="visually-hidden" for="action-search">Search actions</label>
+          <input id="action-search" type="search" placeholder="Search: undo, mute, screenshot" autocomplete="off">
           <div class="chips" id="action-cats" role="toolbar" aria-label="Action groups"></div>
-          <div class="action-list" id="action-list" role="listbox" aria-label="Actions"></div>
-
-          <div class="editor-more">
+          <div class="legend-sheet" id="action-list" role="listbox" aria-label="Actions"></div>
+          <div class="callout-more">
             <button class="btn btn-secondary" id="btn-record">Record my own shortcut</button>
-            <button class="btn btn-quiet" id="btn-blank">Make this key blank</button>
+            <button class="btn btn-quiet" id="btn-blank">Make blank</button>
           </div>
         </div>
 
         <div class="recorder" id="recorder" hidden>
-          <p class="recorder-prompt" id="recorder-prompt">Press the shortcut on your keyboard now.</p>
-          <div class="recorder-combo" id="recorder-combo" aria-live="polite">Waiting…</div>
+          <p class="recorder-prompt">Press the shortcut on your keyboard.</p>
+          <div class="recorder-combo" id="recorder-combo" aria-live="polite">Waiting</div>
           <details class="recorder-manual">
-            <summary>Some shortcuts can't be recorded (like Win shortcuts). Build it by hand instead</summary>
-            <div class="manual-row" id="manual-mods"></div>
+            <summary>Can't record it? Build it by hand (Win shortcuts need this)</summary>
+            <div class="chips" id="manual-mods"></div>
             <label for="manual-key">Key</label>
             <select id="manual-key"></select>
           </details>
@@ -109,8 +90,14 @@
             <button class="btn btn-quiet" id="btn-record-cancel">Cancel</button>
           </div>
         </div>
-      </div>
-    </aside>
+      </section>
+    </div>
+
+    <div class="save-row">
+      <button class="btn btn-primary btn-save" id="btn-save">Save to macropad</button>
+      <p class="save-msg" id="save-msg" aria-live="polite"></p>
+      <div class="save-track" id="save-track" hidden><div class="save-fill" id="save-fill"></div></div>
+    </div>
   </main>
 
   <!-- Template picker -->
@@ -123,12 +110,13 @@
 
   <!-- Add layer -->
   <dialog class="sheet" id="dlg-add-layer" aria-labelledby="add-title">
-    <h2 id="add-title">Add a layer</h2>
+    <h2 id="add-title">Print a new layer</h2>
     <p class="sheet-lead">Press FN on the macropad to move between layers. You can have up to 4.</p>
-    <button class="tpl-card tpl-blank" id="btn-add-blank">
-      <span class="tpl-name">Blank layer</span>
-      <span class="tpl-desc">All 9 keys empty</span>
-    </button>
+    <div class="maker">
+      <label for="new-layer-name">Name</label>
+      <input id="new-layer-name" type="text" maxlength="16" autocomplete="off" placeholder="My layer">
+      <button class="btn btn-primary" id="btn-add-blank">Print blank layer</button>
+    </div>
     <h3 class="sheet-sub">Or start with shortcuts for an app</h3>
     <div class="chips" id="app-cats"></div>
     <div class="tpl-grid tpl-grid-small" id="app-grid"></div>

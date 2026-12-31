@@ -146,11 +146,11 @@ const Keycodes = (() => {
   // What to show for any stored value, including custom shortcuts
   function describe(zmk) {
     if (!zmk || zmk === 'NONE' || zmk === 'TRANS') {
-      return { label: 'Blank', hint: '', blank: true, custom: false };
+      return { label: 'Blank', hint: '', blank: true, custom: false, cat: 'Blank' };
     }
     const found = list.find(k => k.zmk === zmk);
-    if (found) return { label: found.label, hint: found.hint, blank: false, custom: false };
-    return { label: shortcutText(zmk), hint: 'Custom shortcut', blank: false, custom: true };
+    if (found) return { label: found.label, hint: found.hint, blank: false, custom: false, cat: found.cat };
+    return { label: shortcutText(zmk), hint: 'Custom shortcut', blank: false, custom: true, cat: 'Custom' };
   }
 
   function getAll() { return list; }
