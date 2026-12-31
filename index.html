@@ -16,10 +16,7 @@
     <span class="wordmark">sPad<span class="wordmark-studio">Studio</span></span>
 
     <div class="topbar-actions">
-      <span class="status" id="status" role="status" aria-live="polite">
-        <span class="status-dot" aria-hidden="true"></span>
-        <span id="status-text">Not connected</span>
-      </span>
+      <span class="visually-hidden" id="status" role="status" aria-live="polite"><span id="status-text">Macropad not connected</span></span>
       <button class="btn btn-quiet" id="btn-menu" aria-haspopup="true" aria-expanded="false">More</button>
       <div class="menu" id="menu" hidden>
         <button class="menu-item" data-action="templates">Start from a template</button>
@@ -31,7 +28,7 @@
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
       <span class="save-msg" id="save-msg" aria-live="polite"></span>
-      <button class="btn btn-primary btn-save" id="btn-save">Save to macropad</button>
+      <button class="btn btn-primary btn-save" id="btn-save"><span class="unsent-dot" id="unsent-dot" aria-hidden="true" hidden></span>Save to macropad</button>
     </div>
     <div class="save-track" id="save-track" hidden><div class="save-fill" id="save-fill"></div></div>
   </header>
@@ -43,15 +40,22 @@
 
     <div class="pad-wrap" id="pad-wrap">
       <div class="pad" id="pad">
+        <div class="pad-top">
+          <span class="pad-logo" aria-hidden="true">sPad</span>
+          <span class="led" id="led" title="Not connected"></span>
+        </div>
         <div class="pad-keys" id="pad-keys"></div>
         <div class="pad-fixed">
           <div class="fixed-key">
             <span class="cap cap-fn" aria-hidden="true">FN</span>
             <span class="engraving">Next layer</span>
           </div>
-          <div class="fixed-knob">
+          <div class="dial" title="Push the knob to change mode: scroll, volume, brightness">
+            <span class="dial-mark dial-scroll">Scroll</span>
+            <span class="dial-mark dial-vol">Vol</span>
+            <span class="dial-mark dial-bright">Bright</span>
             <span class="knob" aria-hidden="true"></span>
-            <span class="engraving" title="Scroll, then volume, then brightness">Push to change mode</span>
+            <span class="visually-hidden">Knob: push to change between scroll, volume and brightness</span>
           </div>
         </div>
       </div>
@@ -96,6 +100,7 @@
       </section>
     </div>
 
+    <p class="pad-hint" id="pad-hint" hidden>Click a key to change what it does</p>
   </main>
 
   <!-- Template picker -->

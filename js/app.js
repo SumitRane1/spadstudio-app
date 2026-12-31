@@ -114,7 +114,7 @@ const App = (() => {
     const keys = layers[active]?.keys || [];
     $('pad-keys').replaceChildren(...keys.map((zmk, i) => {
       const d = Keycodes.describe(zmk);
-      const tone = d.blank ? ' is-blank' : (d.cat === 'Media' || d.cat === 'System') ? ' is-cool' : '';
+      const tone = d.blank ? ' is-blank' : '';
       return el('button', {
         class: `cap${tone}${selectedKey === i ? ' is-selected' : ''}`,
         'aria-label': `Key ${i + 1}: ${d.label}. Click to change.`,
@@ -189,15 +189,8 @@ const App = (() => {
   }
 
   function renderSaveMsg() {
-    const msg = $('save-msg');
-    if (Macropad.isBusy()) return;
-    msg.className = 'save-msg';
-    if (State.get().unsent) {
-      msg.classList.add('is-unsent');
-      msg.textContent = 'Not saved to the macropad yet';
-    } else {
-      msg.textContent = '';
-    }
+    $('unsent-dot').hidden = !State.get().unsent;
+    $('btn-save').title = State.get().unsent ? 'You have changes that are not on the macropad yet' : '';
   }
 
   // ════════════════════════════════════════
@@ -223,7 +216,13 @@ const App = (() => {
     $('pad-keys').querySelector(`[data-key="${k}"]`)?.focus();
   }
 
+  function hintDone() {
+    try { localStorage.setItem('spad_hint_done', '1'); } catch (e) { /* ignore */ }
+    $('pad-hint').hidden = true;
+  }
+
   function setKey(zmk) {
+    hintDone();
     State.setKey(selectedKey, zmk);
     const d = Keycodes.describe(zmk);
     toast(d.blank ? `Key ${selectedKey + 1} is now blank` : `Key ${selectedKey + 1}: ${d.label}`);
@@ -233,12 +232,14 @@ const App = (() => {
     if (!Macropad.isSupported()) { toast('Saving needs Chrome or Edge on a computer.', true); return; }
     const btn = $('btn-save'), msg = $('save-msg'), track = $('save-track'), fill = $('save-fill');
     btn.disabled = true; track.hidden = false; msg.className = 'save-msg';
+    $('led').classList.add('is-saving');
     try {
-      await Macropad.save(State.get().layers, (pct, text) => { fill.style.width = pct + '%'; msg.textContent = text; });
+      await Macropad.save(State.get().layers, (pct, text) => { fill.style.width = pct + '%'; msg.textContent = pct < 100 ? 'Saving…' : ''; });
       State.markSent();
       msg.className = 'save-msg is-ok';
-      msg.textContent = 'Saved. Try a key.';
+      msg.textContent = 'Saved ✓';
       setTimeout(() => { track.hidden = true; fill.style.width = '0'; }, 1200);
+      setTimeout(() => { if (msg.classList.contains('is-ok')) msg.textContent = ''; }, 3500);
     } catch (err) {
       const text = /No port selected|NotFoundError/i.test(`${err.name} ${err.message}`)
         ? 'No macropad chosen. Click Save to macropad and pick it from the list.'
@@ -248,6 +249,7 @@ const App = (() => {
       track.hidden = true; fill.style.width = '0';
     } finally {
       btn.disabled = false;
+      $('led').classList.remove('is-saving');
     }
   }
 
@@ -479,8 +481,10 @@ const App = (() => {
     $('dlg-templates').addEventListener('cancel', e => { if (!State.hasSetup()) e.preventDefault(); });
 
     Macropad.onStatus(on => {
-      $('status').classList.toggle('is-on', on);
-      $('status-text').textContent = on ? 'Macropad connected' : 'Not connected';
+      const led = $('led');
+      led.classList.toggle('is-on', on);
+      led.title = on ? 'Connected' : 'Not connected';
+      $('status-text').textContent = on ? 'Macropad connected' : 'Macropad not connected';
     });
 
     window.addEventListener('beforeunload', e => { if (State.get().unsent) { e.preventDefault(); e.returnValue = ''; } });
@@ -492,6 +496,9 @@ const App = (() => {
     bindEvents();
     Macropad.init();
     const hadSetup = State.load();
+    let hintSeen = false;
+    try { hintSeen = localStorage.getItem('spad_hint_done') === '1'; } catch (e) { /* ignore */ }
+    $('pad-hint').hidden = hintSeen;
     render();
     if (!hadSetup) openTemplates(true);
   }
