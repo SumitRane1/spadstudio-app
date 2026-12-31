@@ -270,7 +270,7 @@ ${contentBlocks.join('\n\n')}
             bindings = <
 ${_formatBindingsBlock([...trans9, '&trans', '&knob_to_brightness'], '                ')}
             >;
-            sensor-bindings = <&inc_dec_kp C_VOL_DN C_VOL_UP>;
+            sensor-bindings = <&inc_dec_kp C_VOL_UP C_VOL_DN>;
         };
 
         brightness: layer_5 {
@@ -278,7 +278,7 @@ ${_formatBindingsBlock([...trans9, '&trans', '&knob_to_brightness'], '          
             bindings = <
 ${_formatBindingsBlock([...trans9, '&trans', '&knob_to_scroll'], '                ')}
             >;
-            sensor-bindings = <&inc_dec_kp C_BRI_DN C_BRI_UP>;
+            sensor-bindings = <&inc_dec_kp C_BRI_UP C_BRI_DN>;
         };
     };
 };`;
