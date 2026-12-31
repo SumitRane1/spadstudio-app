@@ -23,20 +23,23 @@
       <button class="btn btn-quiet" id="btn-menu" aria-haspopup="true" aria-expanded="false">More</button>
       <div class="menu" id="menu" hidden>
         <button class="menu-item" data-action="templates">Start from a template</button>
+        <button class="menu-item" data-action="remove-layer" id="menu-remove-layer">Remove current layer</button>
         <button class="menu-item" data-action="export">Download backup file</button>
         <button class="menu-item" data-action="import">Restore from backup file</button>
         <button class="menu-item" data-action="theme">Switch light / dark</button>
         <button class="menu-item" data-action="help">Help</button>
       </div>
       <input type="file" id="import-file" accept=".json,application/json" hidden>
+      <span class="save-msg" id="save-msg" aria-live="polite"></span>
+      <button class="btn btn-primary btn-save" id="btn-save">Save to macropad</button>
     </div>
+    <div class="save-track" id="save-track" hidden><div class="save-fill" id="save-fill"></div></div>
   </header>
 
   <main class="stage" id="stage">
 
     <!-- Layers: label-tape strips. FN on the macropad moves to the next one. -->
     <div class="tapes" id="tapes" role="tablist" aria-label="Layers"></div>
-    <p class="tape-help" id="tape-help"></p>
 
     <div class="pad-wrap" id="pad-wrap">
       <div class="pad" id="pad">
@@ -93,11 +96,6 @@
       </section>
     </div>
 
-    <div class="save-row">
-      <button class="btn btn-primary btn-save" id="btn-save">Save to macropad</button>
-      <p class="save-msg" id="save-msg" aria-live="polite"></p>
-      <div class="save-track" id="save-track" hidden><div class="save-fill" id="save-fill"></div></div>
-    </div>
   </main>
 
   <!-- Template picker -->

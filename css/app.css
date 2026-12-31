@@ -113,7 +113,7 @@ button, input, select { font: inherit; color: inherit; }
 .status.is-on .status-dot { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
 
 .menu {
-  position: absolute; top: 64px; right: clamp(16px, 4vw, 44px);
+  position: absolute; top: 68px; right: clamp(16px, 4vw, 44px);
   min-width: 240px; padding: 6px; border-radius: 12px;
   background: var(--paper); border: 1px solid var(--line);
   box-shadow: 0 16px 40px rgba(15, 20, 30, 0.16);
@@ -127,59 +127,36 @@ button, input, select { font: inherit; color: inherit; }
   padding: 8px 16px 64px; min-height: calc(100vh - 80px);
 }
 
-/* ── Label tape (layers) ── */
+/* ── Layers: simple label tape ── */
 .tapes {
   display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
-  gap: 10px 14px; margin: 12px 0 6px; min-height: 52px;
+  gap: 8px; margin: 8px 0 22px;
 }
 .tape {
-  --tilt: 0deg;
-  position: relative;
-  height: 34px; padding: 0 18px 0 20px;
-  border: 0; cursor: pointer;
+  height: 32px; padding: 0 14px; border: 0; border-radius: 4px; cursor: pointer;
   font-family: var(--sans); font-stretch: 125%; font-weight: 700;
-  font-size: 0.9375rem; letter-spacing: 0.14em; text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.92);
-  /* embossed lettering: dark shadow below, light edge above */
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45), 0 -1px 0 rgba(255, 255, 255, 0.18);
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 3px),
-    var(--tape-off);
-  clip-path: polygon(6px 0, 100% 0, calc(100% - 4px) 50%, 100% 100%, 6px 100%, 0 50%);
-  transform: rotate(var(--tilt)) translateY(3px);
-  opacity: 0.72;
-  transition: transform 220ms cubic-bezier(.2,.8,.2,1), opacity 220ms ease, background-color 220ms ease;
+  font-size: 0.8125rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--ink-soft); background: color-mix(in srgb, var(--ink) 8%, transparent);
+  transition: background-color 160ms ease, color 160ms ease;
 }
-.tape:nth-child(2) { --tilt: 0.9deg; }
-.tape:nth-child(3) { --tilt: -0.6deg; }
-.tape:nth-child(4) { --tilt: 1.2deg; }
-.tape:hover { opacity: 0.95; }
+.tape:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 13%, transparent); }
 .tape[aria-selected="true"] {
-  background:
-    repeating-linear-gradient(90deg, rgba(255,255,255,0.04) 0 1px, transparent 1px 3px),
-    var(--tape);
-  color: #FFFFFF; opacity: 1;
-  transform: rotate(calc(var(--tilt) - 1.4deg)) translateY(0) scale(1.06);
+  color: #FFFFFF; background: var(--tape);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);   /* embossed letters */
 }
-.tape-num { opacity: 0.6; margin-right: 10px; letter-spacing: 0; }
+.tape-num { opacity: 0.55; margin-right: 8px; letter-spacing: 0; }
 .tape-input {
-  width: 14ch; border: 0; background: transparent; color: inherit;
+  width: 13ch; border: 0; background: transparent; color: inherit;
   font: inherit; letter-spacing: inherit; text-transform: uppercase; text-shadow: inherit;
   outline: none; padding: 0;
 }
 .tape-new {
-  height: 34px; padding: 0 16px; cursor: pointer;
-  border: 1.5px dashed var(--ink-faint); border-radius: 3px; background: none;
-  font-stretch: 125%; font-weight: 700; font-size: 0.8125rem; letter-spacing: 0.12em;
-  text-transform: uppercase; color: var(--ink-soft);
+  height: 32px; padding: 0 12px; border: 0; border-radius: 4px; background: none; cursor: pointer;
+  font-size: 0.875rem; font-weight: 600; color: var(--ink-soft);
 }
-.tape-new:hover { color: var(--ink); border-color: var(--ink-soft); }
-.tape.is-printing { animation: tape-feed 420ms cubic-bezier(.2,.8,.2,1); }
+.tape-new:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.tape.is-printing { animation: tape-feed 380ms cubic-bezier(.2,.8,.2,1); }
 @keyframes tape-feed { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-
-.tape-help { font-size: 0.875rem; color: var(--ink-soft); margin-bottom: 18px; text-align: center; min-height: 1.3em; }
-.tape-help button { border: 0; background: none; padding: 0; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.tape-help button:hover { color: var(--ink); }
 
 /* ── The macropad ── */
 .pad-wrap {
@@ -326,15 +303,13 @@ input[type="search"], .recorder select, .maker input {
 .recorder-manual .chips { margin-top: 8px; }
 .recorder-actions { display: flex; gap: 8px; }
 
-/* ── Save ── */
-.save-row { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-top: 40px; transition: transform 320ms cubic-bezier(.2,.8,.2,1); }
-@media (min-width: 1181px) { body.is-editing .save-row { transform: translateX(-206px); } }
-.btn-save { height: 50px; padding: 0 30px; border-radius: 14px; font-size: 1.0625rem; font-stretch: 112%; letter-spacing: 0.01em; }
-.save-msg { font-size: 0.9375rem; color: var(--ink-soft); min-height: 1.4em; text-align: center; }
+/* ── Save (top right, always visible) ── */
+.btn-save { height: 42px; padding: 0 20px; font-stretch: 112%; }
+.save-msg { font-size: 0.875rem; color: var(--ink-soft); margin-right: 4px; text-align: right; max-width: 34ch; }
 .save-msg.is-unsent { color: var(--ink); }
 .save-msg.is-error { color: var(--warn); }
 .save-msg.is-ok { color: var(--ok); }
-.save-track { width: 220px; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.save-track { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: transparent; overflow: hidden; }
 .save-fill { height: 100%; width: 0; background: var(--accent); transition: width 200ms ease; }
 
 /* ── Dialogs ── */
@@ -358,9 +333,8 @@ input[type="search"], .recorder select, .maker input {
   border-radius: 14px; border: 1px solid var(--line); background: var(--desk-light);
 }
 .tpl-card:hover { border-color: var(--accent); }
-.tpl-card .tape { cursor: inherit; opacity: 1; transform: rotate(-1deg); height: 28px; font-size: 0.8125rem; padding: 0 14px 0 16px; }
-.tpl-card:nth-child(even) .tape { transform: rotate(0.8deg); }
-.tpl-card:hover .tape { background-color: var(--tape); }
+.tpl-card .tape { cursor: inherit; height: 26px; display: inline-flex; align-items: center; font-size: 0.75rem; }
+.tpl-card:hover .tape { background: var(--tape); color: #fff; }
 .tpl-desc { color: var(--ink-soft); font-size: 0.875rem; line-height: 1.4; }
 
 .maker { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -375,7 +349,7 @@ input[type="search"], .recorder select, .maker input {
 
 /* ── Toast ── */
 .toast {
-  position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 50;
+  position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 50;
   padding: 12px 18px; border-radius: 12px; max-width: calc(100vw - 32px);
   background: var(--ink); color: var(--paper); font-weight: 600;
   box-shadow: 0 12px 32px rgba(10, 15, 25, 0.3);
@@ -399,6 +373,10 @@ input[type="search"], .recorder select, .maker input {
 
 @media (max-width: 520px) {
   .status #status-text { display: none; }
+  .save-msg { display: none; }
+  .topbar { flex-wrap: wrap; row-gap: 10px; }
+  .topbar-actions { width: 100%; }
+  .btn-save { flex: 1; }
   .pad { padding: 14px 14px 12px; border-radius: 22px; }
   .pad-keys { gap: 8px; padding: 10px; }
   .cap { padding: 8px 8px 12px; border-radius: 10px; }

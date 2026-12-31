@@ -67,7 +67,7 @@ const App = (() => {
       const tape = el('button', {
         class: `tape${printIndex === i ? ' is-printing' : ''}`,
         role: 'tab', 'aria-selected': String(isActive),
-        title: isActive ? 'Click to rename' : `Show layer ${i + 1}`,
+        title: isActive ? 'Click to rename this layer' : `Show layer ${i + 1}`,
         onclick: () => {
           if (isActive) { startRename(); return; }
           stopRecording(); selectedKey = null; renaming = false;
@@ -94,24 +94,20 @@ const App = (() => {
     });
 
     if (layers.length < State.MAX_LAYERS) {
-      strips.push(el('button', { class: 'tape-new', text: 'New layer', onclick: openAddLayer }));
+      strips.push(el('button', { class: 'tape-new', text: '+ Add layer', onclick: openAddLayer }));
     }
     $('tapes').replaceChildren(...strips);
     printIndex = null;
 
-    const help = $('tape-help');
-    help.replaceChildren('Press FN on the macropad to switch layers. Click the blue label to rename it.');
-    if (layers.length > 1) {
-      help.append(' ', el('button', {
-        text: 'Remove this layer',
-        onclick: () => {
-          if (confirm(`Remove the layer "${layers[active].name}"?`)) { selectedKey = null; State.removeLayer(active); }
-        },
-      }));
-    }
   }
 
   function startRename() { renaming = true; renderTapes(); }
+
+  function removeCurrentLayer() {
+    const { layers, active } = State.get();
+    if (layers.length <= 1) { toast('Your macropad needs at least one layer.', true); return; }
+    if (confirm(`Remove the layer "${layers[active].name}"?`)) { selectedKey = null; State.removeLayer(active); }
+  }
 
   function renderPad() {
     const { layers, active } = State.get();
@@ -198,7 +194,7 @@ const App = (() => {
     msg.className = 'save-msg';
     if (State.get().unsent) {
       msg.classList.add('is-unsent');
-      msg.textContent = 'You have changes that are not on the macropad yet.';
+      msg.textContent = 'Not saved to the macropad yet';
     } else {
       msg.textContent = '';
     }
@@ -241,7 +237,7 @@ const App = (() => {
       await Macropad.save(State.get().layers, (pct, text) => { fill.style.width = pct + '%'; msg.textContent = text; });
       State.markSent();
       msg.className = 'save-msg is-ok';
-      msg.textContent = 'Saved on your macropad. Try a key.';
+      msg.textContent = 'Saved. Try a key.';
       setTimeout(() => { track.hidden = true; fill.style.width = '0'; }, 1200);
     } catch (err) {
       const text = /No port selected|NotFoundError/i.test(`${err.name} ${err.message}`)
@@ -470,6 +466,7 @@ const App = (() => {
     menu.addEventListener('click', e => {
       const action = e.target.dataset.action;
       if (action === 'templates') openTemplates();
+      if (action === 'remove-layer') removeCurrentLayer();
       if (action === 'export') downloadBackup();
       if (action === 'import') $('import-file').click();
       if (action === 'theme') applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
