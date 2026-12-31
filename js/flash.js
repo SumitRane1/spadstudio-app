@@ -33,7 +33,6 @@ const Flash = (() => {
     const container = document.getElementById('flash-content');
     if (!container) return;
 
-    const webusbOk = WebUSBFlash.isSupported();
     const serialOk = WebSerial.isSupported();
     _liveConnected = WebSerial.isConnected();
 
@@ -46,7 +45,7 @@ const Flash = (() => {
             <span>
               ${_liveConnected
                 ? 'Device connected — changes send instantly'
-                : `Ready — <strong>${SPAD_CONFIG.owner}/${SPAD_CONFIG.repo}</strong>`}
+                : 'Ready — plug in your macropad'}
             </span>
             <span class="badge badge-success" style="margin-left:auto;">⚡ sPadStudio</span>
           </div>
@@ -64,13 +63,12 @@ const Flash = (() => {
         <div class="flash-mode-card available">
           <div class="flash-mode-title">
             📤 Send to Device
-            <span class="badge badge-success">Instant, usually</span>
+            <span class="badge badge-success">Instant</span>
           </div>
           <div class="flash-mode-desc">
-            Sends your current configuration straight to the macropad.
-            Most edits apply in under a second. If you've added more layers
-            than your firmware supports, this will automatically fall back
-            to a full rebuild — no extra steps needed on your end.
+            Sends your 9 keys on each layer straight to the macropad.
+            Changes apply in a few seconds. The FN key and the knob are
+            built into the macropad and are never changed.
           </div>
 
           <div class="flash-instructions">
@@ -110,8 +108,8 @@ const Flash = (() => {
 
           <div class="flash-instructions">
             <span>1.</span> Double-tap reset on your macropad (enters bootloader mode)<br>
-            <span>2.</span> NICENANO drive appears on your PC<br>
-            <span>3.</span> Click Install Base Firmware — Chrome / Edge only
+            <span>2.</span> A drive called NICENANO appears on your PC<br>
+            <span>3.</span> Click Install Base Firmware and choose the NICENANO drive — Chrome / Edge only
           </div>
 
           <div class="progress-wrap hidden" id="instant-progress">
@@ -121,7 +119,7 @@ const Flash = (() => {
             <div class="progress-step-label" id="instant-step">Preparing…</div>
           </div>
 
-          <button class="btn btn-ghost btn-lg btn-full" id="btn-instant-flash" ${!webusbOk ? 'disabled' : ''}>
+          <button class="btn btn-ghost btn-lg btn-full" id="btn-instant-flash" ${!('showDirectoryPicker' in window) ? 'disabled' : ''}>
             ⚡ Install Base Firmware
           </button>
         </details>
@@ -208,10 +206,8 @@ const Flash = (() => {
       _setProgress(25, 'Checking what changed…');
       const decision = _decideAction(State.get(), liveKeymap);
 
-      if (decision.action === 'FLASH_REQUIRED') {
-        App.showToast(`Structural change detected (${decision.reason}) — running full rebuild…`, 'warning');
-        await _runFullCompileFallback();
-        return;
+      if (decision.action === 'BLOCKED') {
+        throw new Error(decision.reason);
       }
 
       await _pushAllLayersLive(liveKeymap);
@@ -236,116 +232,87 @@ const Flash = (() => {
     }
   }
 
-  // ★ FIX (2026-08-24): compare against TOTAL layer capacity
-  // (liveKeymap.layers.length + liveKeymap.available_layers), not just
-  // available_layers alone. available_layers is REMAINING capacity to add
-  // new layers — it is legitimately 0 once all pre-allocated slots are in
-  // use, which is the normal, expected state for a fully set-up device.
-  // Comparing state.layers.length directly against that remaining-capacity
-  // number was always failing for any keymap using all existing layers,
-  // forcing an unnecessary full rebuild on every single edit.
-  function _decideAction(state, liveKeymap) {
-    const totalCapacity = liveKeymap.layers.length + liveKeymap.available_layers;
+  // ═══ FIX (2026-12-31): keys-only live editing ═══
+  // The macropad firmware owns the FN key (position 9), the knob push
+  // (position 10), the knob turn (sensor bindings) and the two knob-mode
+  // layers (VOLUME / BRIGHTNESS). sPadStudio must NEVER write any of them.
+  // Before this fix, Send to Device copied every website layer onto the
+  // device by position, including FN ("TO 0") and knob push ("C_PP"), and
+  // could even overwrite the knob-mode layers. ZMK Studio saves those edits
+  // to flash, so they survived reflashing. That caused the FN 0>1>0 loop and
+  // the knob push playing/pausing media.
+  //
+  // Now: only key positions 0-8, only on the 4 content layers, and only if
+  // the device runs the expected firmware layout.
 
-    if (state.layers.length > totalCapacity) {
-      console.warn(
-        '[Flash] FLASH_REQUIRED: layer count', state.layers.length,
-        '> total capacity', totalCapacity,
-        `(${liveKeymap.layers.length} existing + ${liveKeymap.available_layers} available)`
-      );
-      return { action: 'FLASH_REQUIRED', reason: 'more layers than firmware supports' };
+  const EDITABLE_KEYS   = 9;   // positions 0-8
+  const CONTENT_LAYERS  = 4;   // device layers 0-3
+  const KNOB_LAYER_HINT = 'KNOB'; // device layers 4-5 are named "KNOB ..."
+
+  function _checkDeviceLayout(liveKeymap) {
+    const live = liveKeymap.layers || [];
+    if (live.length < CONTENT_LAYERS + 2) {
+      return `Your macropad has ${live.length} layers, but this app needs ${CONTENT_LAYERS + 2}. ` +
+             'Please install the latest macropad firmware first (see "First-time device setup").';
+    }
+    const knobLayers = live.slice(CONTENT_LAYERS, CONTENT_LAYERS + 2);
+    if (!knobLayers.every(l => (l.name || '').toUpperCase().includes(KNOB_LAYER_HINT))) {
+      return 'Your macropad firmware is an older version. ' +
+             'Please install the latest macropad firmware first (see "First-time device setup").';
+    }
+    return null;
+  }
+
+  function _decideAction(state, liveKeymap) {
+    const layoutError = _checkDeviceLayout(liveKeymap);
+    if (layoutError) return { action: 'BLOCKED', reason: layoutError };
+
+    if (state.layers.length > CONTENT_LAYERS) {
+      return { action: 'BLOCKED', reason: `Only ${CONTENT_LAYERS} layers are supported. Please remove a layer.` };
     }
 
     const problems = [];
-
     state.layers.forEach(layer => {
-      const { unsupported } = ZmkStringTranslator.translateLayer(layer.keys, liveKeymap.layers);
-      unsupported.forEach(u => {
-        problems.push({ layer: layer.name, position: `key ${u.index + 1}`, code: u.code });
-      });
-
-      if (ZmkStringTranslator.translate(layer.fnAction, liveKeymap.layers) === null) {
-        problems.push({ layer: layer.name, position: 'FN key', code: layer.fnAction });
-      }
-      if (layer.encoderPush && ZmkStringTranslator.translate(layer.encoderPush, liveKeymap.layers) === null) {
-        problems.push({ layer: layer.name, position: 'encoder push', code: layer.encoderPush });
-      }
+      const keys = (layer.keys || []).slice(0, EDITABLE_KEYS);
+      const { unsupported } = ZmkStringTranslator.translateLayer(keys, liveKeymap.layers);
+      unsupported.forEach(u => problems.push({ layer: layer.name, position: `key ${u.index + 1}`, code: u.code }));
     });
 
     if (problems.length > 0) {
-      console.warn('[Flash] FLASH_REQUIRED — untranslatable codes found:');
+      console.warn('[Flash] Keys that cannot be sent live:');
       console.table(problems);
-      return {
-        action: 'FLASH_REQUIRED',
-        reason: `unsupported code "${problems[0].code}" on ${problems[0].layer} (${problems[0].position})`,
-      };
+      const p = problems[0];
+      return { action: 'BLOCKED', reason: `"${p.code}" on ${p.layer} (${p.position}) is not supported yet. Please pick another action for that key.` };
     }
 
     return { action: 'SAVE_ONLY' };
   }
 
   async function _pushAllLayersLive(liveKeymap) {
-    const stateLayers = State.get().layers;
+    const stateLayers = State.get().layers.slice(0, CONTENT_LAYERS);
 
-    while (liveKeymap.layers.length < stateLayers.length) {
-      const result = await StudioRpc.addLayer();
-      if (!result.ok) throw new Error('Could not add layer on device: ' + JSON.stringify(result.err));
-      liveKeymap.layers.push(result.ok.layer);
-    }
-
-    const totalSteps = stateLayers.length;
     for (let li = 0; li < stateLayers.length; li++) {
       const stateLayer = stateLayers[li];
-      const liveLayer  = liveKeymap.layers[li];
+      const liveLayer  = liveKeymap.layers[li];   // content layers only (0-3)
 
-      _setProgress(30 + Math.floor((li / totalSteps) * 55), `Sending layer "${stateLayer.name}"…`);
+      _setProgress(30 + Math.floor((li / stateLayers.length) * 55), `Sending layer "${stateLayer.name}"…`);
 
-      if (liveLayer.name !== stateLayer.name) {
+      if (stateLayer.name && liveLayer.name !== stateLayer.name) {
         await StudioRpc.setLayerProps(liveLayer.id, stateLayer.name);
       }
 
-      const { bindings } = ZmkStringTranslator.translateLayer(stateLayer.keys, liveKeymap.layers);
-      for (let ki = 0; ki < bindings.length; ki++) {
-        await StudioRpc.setKeyBinding(liveLayer.id, ki, bindings[ki]);
-      }
+      const keys = (stateLayer.keys || []).slice(0, EDITABLE_KEYS);
+      while (keys.length < EDITABLE_KEYS) keys.push('TRANS');
+      const { bindings } = ZmkStringTranslator.translateLayer(keys, liveKeymap.layers);
 
-      const fnBinding = ZmkStringTranslator.translate(stateLayer.fnAction, liveKeymap.layers);
-      if (fnBinding) await StudioRpc.setKeyBinding(liveLayer.id, 9, fnBinding);
-
-      if (stateLayer.encoderPush) {
-        const encBinding = ZmkStringTranslator.translate(stateLayer.encoderPush, liveKeymap.layers);
-        if (encBinding) await StudioRpc.setKeyBinding(liveLayer.id, 10, encBinding);
+      // Positions 0-8 ONLY. Position 9 (FN) and 10 (knob push) belong to the firmware.
+      for (let ki = 0; ki < EDITABLE_KEYS; ki++) {
+        const res = await StudioRpc.setKeyBinding(liveLayer.id, ki, bindings[ki]);
+        if (res && res !== 'SET_LAYER_BINDING_RESP_OK' && res !== 0) {
+          console.warn('[Flash] set_layer_binding returned', res, 'for layer', li, 'key', ki);
+        }
       }
     }
-  }
-
-
-  // ════════════════════════════════════════
-  //  FALLBACK — full GitHub Actions compile + WebUSB flash
-  // ════════════════════════════════════════
-
-  async function _runFullCompileFallback() {
-    _setProgress(30, 'Building firmware (this can take 3-5 min)…');
-
-    const validation = KeymapGenerator.validate(State.get());
-    if (!validation.valid) throw new Error(validation.errors[0]);
-    validation.warnings.forEach(w => App.showToast(w, 'warning'));
-
-    _uf2Buffer = await GitHubFlash.buildAndFlash((pct, msg) => {
-      _setProgress(30 + Math.floor(pct * 0.5), msg);
-    });
-
-    _setProgress(85, 'Double-tap reset on your macropad now, then flashing…');
-    App.showToast('Structural change — double-tap reset on your macropad now', 'warning');
-
-    await WebUSBFlash.flash(_uf2Buffer, (pct, msg) => {
-      _setProgress(85 + Math.floor(pct * 0.15), msg);
-    });
-
-    _setProgress(100, '✅ Rebuilt and flashed! Studio connection re-established automatically.');
-    App.showToast('Full rebuild complete — device updated! ✅', 'success');
-    State.set({ isDirty: false });
-    _uf2Buffer = null;
   }
 
 
@@ -364,10 +331,11 @@ const Flash = (() => {
       _setInstantProgress(10, 'Loading base firmware…');
       const uf2Buffer = await GitHubFlash.flashBase((pct, msg) => _setInstantProgress(pct, msg));
 
-      _setInstantProgress(55, 'Select your nice!nano from the popup…');
-      await WebUSBFlash.flash(uf2Buffer, (pct, msg) =>
-        _setInstantProgress(55 + Math.floor(pct * 0.45), msg)
-      );
+      // The nice!nano bootloader is a USB drive (NICENANO). Browsers can't
+      // talk to USB drives over WebUSB, so we write the .uf2 file onto the
+      // drive with the folder picker instead.
+      _setInstantProgress(55, 'Choose the NICENANO drive in the popup…');
+      await GitHubFlash.writeToDevice(uf2Buffer);
 
       _setInstantProgress(100, '✅ Base firmware installed! Use Send to Device from now on.');
       App.showToast('Base firmware installed! ✅', 'success');

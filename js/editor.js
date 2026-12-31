@@ -246,12 +246,12 @@ const Editor = (() => {
 
     // FN key visual
     document.getElementById('fn-key-btn')?.addEventListener('click', () => {
-      App.showToast('FN action is set in the sidebar panel', 'info');
+      App.showToast('FN is built in: it moves to the next layer', 'info');
     });
 
     // Encoder visual click
     document.getElementById('encoder-visual')?.addEventListener('click', () => {
-      App.showToast('Encoder settings are in the sidebar panel', 'info');
+      App.showToast('Knob is built in: press to switch Scroll / Volume / Brightness', 'info');
     });
   }
 

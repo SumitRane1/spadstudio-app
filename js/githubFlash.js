@@ -138,7 +138,13 @@ const GitHubFlash = (() => {
     const fileHandle = await dirHandle.getFileHandle('zmk.uf2', { create: true });
     const writable   = await fileHandle.createWritable();
     await writable.write(uf2Buffer);
-    await writable.close();
+    try {
+      await writable.close();
+    } catch (e) {
+      // The board reboots as soon as it has the file, so the drive vanishes
+      // and closing can throw (Windows 0x800703EE). That means it worked.
+      console.log('[GitHubFlash] Drive closed during write (board rebooting):', e.message);
+    }
     return true;
   }
 
